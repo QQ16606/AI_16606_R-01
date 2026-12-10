@@ -1,0 +1,30 @@
+# Rust 构建产物
+/target/
+**/*.rs.bk
+
+# 内嵌资源：ffmpeg.exe 超过 Gitee 单文件 100MB 限制，不入库
+/resources/ffmpeg.exe
+/resources/*.exe
+
+# 本地构建/运行产物
+*.pdb
+*.log
+ProStream-*.exe
+build-number.txt
+
+# 录制产物
+*.mp4
+*.webm
+*.mkv
+*.trace.jsonl
+*.building.*
+
+# 编辑器/系统
+.vs/
+.vscode/
+.idea/
+*.user
+Thumbs.db
+desktop.ini
+# build.ps1 默认输出目录
+/dist/
