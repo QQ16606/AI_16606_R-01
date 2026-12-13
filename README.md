@@ -157,6 +157,8 @@ Copyright (C) 2026 ZCQ_12088016606
 
 ## 第三方组件
 
+完整的第三方组件许可声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
 | 组件 | 用途 | 许可 |
 |---|---|---|
 | ffmpeg（gyan.dev essentials build） | 编码/封装/摄像头采集 | GPL v3（含 libx264 等 GPL 组件） |
@@ -167,4 +169,45 @@ Copyright (C) 2026 ZCQ_12088016606
 | rfd | 文件对话框 | MIT |
 | fast_image_resize | 缩放 | MIT / Apache-2.0 |
 
-因内嵌的 ffmpeg 为 GPL 构建，分发本程序的二进制时需同时提供对应源码（本仓库即为对应源码）。
+### ffmpeg 明细
+
+| 项目 | 内容 |
+|---|---|
+| 版本 | `9.1-essentials_build-www.gyan.dev`（构建日期 2026-11-20，`libavcodec 63.24.100`） |
+| 许可 | GPL-3.0-or-later（该构建启用 `--enable-gpl --enable-version3`） |
+| 上游源码 | https://github.com/FFmpeg/FFmpeg/commit/74e4393595 |
+| 对应源码包 | Release `v1.1.0` 附件 `ffmpeg-9.1-source.tar.xz`（含完整源码、实测 configure、可复现构建脚本、外部库版本清单） |
+
+编译配置（从发布二进制 `ffmpeg -version` 实测，逐字）：
+
+```
+--enable-gpl --enable-version3 --enable-static --disable-w32threads --disable-autodetect
+--enable-cairo --enable-fontconfig --enable-iconv --enable-gnutls --enable-libxml2 --enable-gmp
+--enable-bzlib --enable-lzma --enable-zlib --enable-libcurl --enable-libsrt --enable-libssh
+--enable-libzmq --enable-avisynth --enable-sdl2 --enable-vapoursynth --enable-libwebp
+--enable-libx264 --enable-libx265 --enable-libxvid --enable-libaom --enable-libopenjpeg
+--enable-libvpx --enable-mediafoundation --enable-libass --enable-libfreetype --enable-libfribidi
+--enable-libharfbuzz --enable-libvidstab --enable-libvmaf --enable-libzimg --enable-amf
+--enable-cuda-llvm --enable-cuvid --enable-dxva2 --enable-d3d11va --enable-d3d12va
+--enable-ffnvcodec --enable-libvpl --enable-nvdec --enable-nvenc --enable-vaapi --enable-openal
+--enable-libgme --enable-libopenmpt --enable-libopencore-amrwb --enable-libmp3lame
+--enable-libtheora --enable-libvo-amrwbenc --enable-libgsm --enable-libopencore-amrnb
+--enable-libopus --enable-libspeex --enable-libvorbis --enable-librubberband
+```
+
+静态链接进该 ffmpeg 二进制的 GPL 系库（源码不在 FFmpeg 源码树内，需从各自项目获取）：
+
+| 库 | 构建版本 | 用途 | 许可 | 源码地址 |
+|---|---|---|---|---|
+| libx264 | `0.165.3223`（core 165 r3223） | H.264 编码 | GPL-2.0-or-later | https://code.videolan.org/videolan/x264 |
+| libx265 | `4.3-107-g0aa41217` | HEVC 编码 | GPL-2.0 | https://bitbucket.org/multicoreware/x265_git |
+| libxvid | `xvidcore 1.3.7-5` | MPEG-4 ASP 编码 | GPL-2.0-or-later | https://labs.xvid.com/ · https://github.com/arthenica/xvidcore |
+| libvidstab | `vid.stab v1.1.0-291-ge2445c4` | 视频稳定 | GPL-2.0-or-later | https://github.com/georgmartius/vid.stab |
+| librubberband | `v4.0.0-2-ge4296ac` | 变速/变调 | GPL-2.0-or-later | https://github.com/breakfastquay/rubberband |
+
+### 关于「对应源码」
+
+本程序自身的 Rust 源码**不是** ffmpeg 二进制的对应源码。按 GPL-3.0 第 6 条，
+分发本程序二进制时提供的对应源码是 Release `v1.1.0` 附带的
+`ffmpeg-9.1-source.tar.xz`（FFmpeg 9.1 完整源码 + 该构建的编译参数与构建脚本），
+以及上文各 GPL 库的源码地址。
