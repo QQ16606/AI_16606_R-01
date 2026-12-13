@@ -31,11 +31,12 @@ const EMBEDDED_CAB: &[u8] = include_bytes!(env!("PROSTREAM_FFMPEG_CAB"));
 
 ### 重建 ffmpeg.cab
 
-如仓库里的 cab 缺失或需要换版本：
+`build.ps1` 按下面顺序自动处理，无需手工准备：
 
-1. 下载 gyan.dev 的 `ffmpeg-release-essentials.zip`：<https://www.gyan.dev/ffmpeg/builds/>
-2. 把 `bin\ffmpeg.exe` 复制到本目录，重命名为 `ffmpeg.exe`
-3. 运行 `build.ps1`，脚本会自动执行：
+1. `resources\ffmpeg.cab` 已存在 → 直接用；
+2. 不存在 → 从 Release `v1.1.0` 拉 3 个分片 `ffmpeg.cab.part1~3`（11,035,227 / 11,035,227 / 11,035,225 B），
+   拼接后按 `ffmpeg.cab.sha256` 校验（`26819e0b…a921fae`）；单包 33 MB 会被中间链路掐断，所以分片分发；
+3. 分片也拿不到、但 `resources\ffmpeg.exe` 存在 → 用 `makecab` 现场压：
 
 ```powershell
 makecab /D CompressionType=LZX /D CompressionMemory=21 /D MaxDiskSize=0 ffmpeg.exe ffmpeg.cab
