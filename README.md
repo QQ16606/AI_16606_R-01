@@ -124,9 +124,10 @@ CLI 常用参数：`--out`、`--name`、`--bitrate`、`--width`、`--height`、`
 - 光标追踪版的运镜是一条 ffmpeg 表达式，镜头数已限制为 64；如需更多，可调整 `src/render.rs` 的 `MAX_ZOOM_SHOTS`，但过长会触发 ffmpeg `Cannot allocate memory`。
 - 仓库不再缺构建原件：`Cargo.toml`/`Cargo.lock`/`build.rs`/`app.rc`/`build.ps1` 均已入库，
   `build.ps1` 可一条命令从源码编出与发布版功能一致的 exe。
-- `resources\ffmpeg.cab`（33 MB 二进制输入）不入库：脚本会用 gyan.dev 官方 `ffmpeg.exe`
-  自动 `makecab` 生成，并把解压后大小写入 `resources\ffmpeg.len`；校验值见
-  `resources\ffmpeg.cab.sha256`（33,105,679 B / `26819e0b6184…a921fae`），可与官方 exe 核对。
+- `resources\ffmpeg.cab`（33 MB 二进制输入）不放在 git 里，而是以 3 个分片挂在 Release `v1.1.0`
+  （`ffmpeg.cab.part1~3`，11,035,227 / 11,035,227 / 11,035,225 B）；`build.ps1` 会自动下载、
+  拼接并按 `resources\ffmpeg.cab.sha256` 校验（`26819e0b…a921fae`），然后复算 `ffmpeg.len`。
+  若分片不可达但有 `resources\ffmpeg.exe`（gyan 官方），脚本会现场 `makecab` 生成。
 - 发布出去的 exe 已内嵌 ffmpeg，使用者无需关心。
 - 首次运行时若 `%LOCALAPPDATA%` 不可写，程序会退回到「exe 同目录放 ffmpeg.exe」的侧载方式。
 
