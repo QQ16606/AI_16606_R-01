@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+﻿# SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (c) 2026 ZCQ_12088016606
 #
 # AI_16606 v1.1.0 构建脚本（Windows x64 / GNU 工具链）
@@ -57,22 +57,56 @@ $exePath = Join-Path $resDir "ffmpeg.exe"
 $lenPath = Join-Path $resDir "ffmpeg.len"
 
 if (-not $SkipCab -and -not (Test-Path $cabPath)) {
+    # 优先从 Release 拉 3 个分片（单包 >18MB 会被中间链路掐断，故分片分发）
     if (-not (Test-Path $exePath)) {
+        Say "resources\ffmpeg.cab 缺失，从 Release v1.1.0 下载分片并拼接…"
+        $relBase = "https://github.com/QQ16606/AI_16606_R-01/releases/download/v1.1.0"
+        $shaFile = Join-Path $resDir "ffmpeg.cab.sha256"
+        $want = if (Test-Path $shaFile) { ((Get-Content $shaFile -Raw) -split '\s+')[0].ToLower() } else { "" }
+        $tmpDir = Join-Path $env:TEMP ("prostream-cab-" + [guid]::NewGuid().ToString("N"))
+        New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
+        $fs = [IO.File]::Create($cabPath)
+        try {
+            foreach ($i in 1..3) {
+                $p = Join-Path $tmpDir "part$i"
+                Invoke-WebRequest -Uri "$relBase/ffmpeg.cab.part$i" -OutFile $p -UseBasicParsing
+                $bytes = [IO.File]::ReadAllBytes($p)
+                $fs.Write($bytes, 0, $bytes.Length)
+                Say ("  part{0}: {1:N0} B" -f $i, $bytes.Length)
+            }
+        } finally {
+            $fs.Dispose()
+            Remove-Item $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        if ($want) {
+            $got = (Get-FileHash $cabPath -Algorithm SHA256).Hash.ToLower()
+            if ($got -ne $want) {
+                Remove-Item $cabPath -Force -ErrorAction SilentlyContinue
+                Die "分片拼接后 SHA256 不符：$got != $want"
+            }
+            Say "分片拼接完成，SHA256 校验通过"
+        }
+    }
+
+    if (-not (Test-Path $cabPath) -and (Test-Path $exePath)) {
+        Say "用 makecab 生成 ffmpeg.cab（LZX / 21）…"
+        $makecab = Join-Path $env:SystemRoot "System32\makecab.exe"
+        Push-Location $resDir
+        try {
+            & $makecab /D CompressionType=LZX /D CompressionMemory=21 /D MaxDiskSize=0 `
+                "ffmpeg.exe" "ffmpeg.cab"
+            if (-not (Test-Path $cabPath)) { Die "makecab 未生成 ffmpeg.cab" }
+        } finally { Pop-Location }
+    }
+
+    if (-not (Test-Path $cabPath)) {
         Die @"
-缺少 resources\ffmpeg.cab（也不存在 resources\ffmpeg.exe）。
+缺少 resources\ffmpeg.cab（也不存在 resources\ffmpeg.exe，且 Release 分片下载失败）。
 请下载 gyan.dev 的 ffmpeg 9.1 essentials build：
   https://www.gyan.dev/ffmpeg/builds/  ->  ffmpeg-release-essentials.zip
 解压后把 bin\ffmpeg.exe 复制到 resources\ffmpeg.exe，再重跑本脚本。
 "@
     }
-    Say "用 makecab 生成 ffmpeg.cab（LZX / 21）…"
-    $makecab = Join-Path $env:SystemRoot "System32\makecab.exe"
-    Push-Location $resDir
-    try {
-        & $makecab /D CompressionType=LZX /D CompressionMemory=21 /D MaxDiskSize=0 `
-            "ffmpeg.exe" "ffmpeg.cab"
-        if (-not (Test-Path $cabPath)) { Die "makecab 未生成 ffmpeg.cab" }
-    } finally { Pop-Location }
 }
 
 if (Test-Path $cabPath) {
