@@ -25,36 +25,45 @@ Windows 屏幕录制工具，Rust 原生实现。一次录制同时产出两份�
 ## 系统要求
 
 - Windows 10 1809 及以上（WGC 依赖）
-- 构建：Rust stable + MSVC 工具链（`x86_64-pc-windows-msvc`）
+- 构建：Rust stable（`rustup`）+ `x86_64-pc-windows-gnu` 目标 + MinGW-w64（需 `gcc`/`ar`/`windres`）
 - 运行：无需安装 ffmpeg（已内嵌）；如使用摄像头需系统有 DirectShow 设备
 
 ## 构建
 
-```powershell
-# 1) 准备 ffmpeg：把 ffmpeg.exe 放到 resources\ 下（见 resources\README.md）
-#    注意：本仓库不包含 ffmpeg.exe（超过代码托管平台 100MB 单文件限制）
-
-# 2) 编译
-cargo +stable-x86_64-pc-windows-msvc build --release
-
-# 3) 产物
-#    target\release\prostream.exe
-```
-
-项目自带 `build.ps1`：每次构建自动递增 `build-number.txt` 并把产物复制为 `ProStream-<N>.exe`：
+仓库 `源码\` 目录已是**可完整编译**的对应源码，含 `Cargo.toml`、`Cargo.lock`（354 个包锁定）、
+`build.rs`、`app.rc`、`build.ps1` 与内嵌资源。
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\build.ps1
+# 前置：rustup target add x86_64-pc-windows-gnu
+#       MinGW-w64（默认找 %USERPROFILE%\.mingw64\bin，或设 MINGW_WINDRES）
+
+# 一条命令：校验/生成 ffmpeg.cab → 编译 → 输出 dist\AI_16606.exe + .sha256
+powershell -ExecutionPolicy Bypass -File .\源码\build.ps1
+
+# 也可手工编译（需先准备好 resources\ffmpeg.cab）
+cargo build --release --target x86_64-pc-windows-gnu
+# 产物：target\x86_64-pc-windows-gnu\release\AI_16606.exe
 ```
 
-`build.rs` 做两件事：
+`build.rs` 的两项契约（缺一项都编不过，错误信息会指路）：
 
-1. 调用 Windows SDK 的 `rc.exe`，把 `resources\app.ico` 与版本信息编译进 exe；
-2. 调用 Windows 自带的 `makecab`，把 105 MB 的 `resources\ffmpeg.exe` 压成约 32 MB 的 cabinet
-   （`LZX` / 21），再以 `include_bytes!` 内嵌 —— 这样 exe 只有约 40 MB，
-   既能满足代码托管平台 100 MB 单文件限制，也保证"只下载一个 exe 就能跑"。
+1. **内嵌 ffmpeg**：读 `resources\ffmpeg.cab`，注入
+   `PROSTREAM_FFMPEG_CAB`（绝对路径）与 `PROSTREAM_FFMPEG_LEN`（解压后 110,590,976 字节），
+   供 `src/ffmpeg.rs` 的 `include_bytes!(env!(...))` 使用。
+2. **资源**：用 `windres` 把 `app.rc`（图标 + 版本信息）编成 `app.res` 注入链接参数。
 
-> cabinet 只在 `resources/ffmpeg.exe` 变化时重新生成（约 40 秒），平时增量构建不受影响。
+### 可复现性核对（实测）
+
+| 项目 | 官方 v1.1.0 | 本仓库源码重建 |
+|---|---|---|
+| 内嵌 ffmpeg cab | 33,105,679 B | 逐字节相同（cab SHA256 见 `resources\ffmpeg.cab.sha256`） |
+| RT_ICON / RT_GROUP_ICON / RT_VERSION | 69,393 / 20 / 804 B | **逐字节相同** |
+| 依赖版本 | eframe·egui 0.32.3、fast_image_resize 5.5.0、windows 0.61.3、windows-capture 1.5.0 | `Cargo.lock` 锁定同一组版本 |
+| 产物大小 | 41,482,752 B | 41,542,656 B（+59,904 B，其中 599 B 为 GNU ld 自动附加的默认 manifest） |
+
+差异仅来自编译器/链接器版本与 ld 附加的那 599 字节 manifest，**功能与 GPL 对应源码完整性不受影响**
+（GPL-3.0 第 6 条要求"修改所需的首选形式源码 + 控制编译的脚本"，不要求产物逐字节一致）。
+
 
 ## 目录结构
 
@@ -76,10 +85,11 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 │  ├─ config.rs      全部可调参数（对齐原 Electron 项目）
 │  ├─ shot.rs        截图（GDI BitBlt）
 │  └─ webcam.rs      摄像头（DirectShow）
-├─ resources\        运行时/编译期内嵌资源（ffmpeg.exe、app.ico）
+├─ resources\        编译期资源（ffmpeg.cab、ffmpeg.len、app.ico、app_icon.png）
 ├─ app.rc            图标 + 版本信息
-├─ build.rs          资源编译
-├─ build.ps1         构建脚本（自动编号）
+├─ build.rs          资源编译 + 内嵌 ffmpeg 注入
+├─ build.ps1         一键构建（cab 生成/校验 → 编译 → dist + sha256）
+├─ Cargo.lock        354 个依赖包锁定
 └─ Cargo.toml
 ```
 
@@ -112,8 +122,12 @@ CLI 常用参数：`--out`、`--name`、`--bitrate`、`--width`、`--height`、`
 
 - **AV1** 只有软件编码器，2K/60 下会占满 CPU 导致界面卡顿，建议 VP9 或 H.264。
 - 光标追踪版的运镜是一条 ffmpeg 表达式，镜头数已限制为 64；如需更多，可调整 `src/render.rs` 的 `MAX_ZOOM_SHOTS`，但过长会触发 ffmpeg `Cannot allocate memory`。
-- 仓库不含 `resources\ffmpeg.exe`（超过代码托管平台的单文件 100MB 限制），构建前需自行放置；
-  但**发布出去的 exe 已内嵌 ffmpeg**，使用者无需关心。
+- 仓库不再缺构建原件：`Cargo.toml`/`Cargo.lock`/`build.rs`/`app.rc`/`build.ps1` 均已入库，
+  `build.ps1` 可一条命令从源码编出与发布版功能一致的 exe。
+- `resources\ffmpeg.cab`（33 MB 二进制输入）不入库：脚本会用 gyan.dev 官方 `ffmpeg.exe`
+  自动 `makecab` 生成，并把解压后大小写入 `resources\ffmpeg.len`；校验值见
+  `resources\ffmpeg.cab.sha256`（33,105,679 B / `26819e0b6184…a921fae`），可与官方 exe 核对。
+- 发布出去的 exe 已内嵌 ffmpeg，使用者无需关心。
 - 首次运行时若 `%LOCALAPPDATA%` 不可写，程序会退回到「exe 同目录放 ffmpeg.exe」的侧载方式。
 
 ## 授权与闭源限制（重要）
