@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 ZCQ_12088016606
+//
+// AI_16606.exe 的 Windows 资源：图标 + 版本信息。
+// 本文件由 build.rs 用 windres 编译（MinGW-w64 binutils），产物 app.res 作为
+// 二进制链接参数注入 exe。资源语言 1033（en-US），与已发布 exe 的 .rsrc 一致。
+
+// 语言 0x09,0x01 = LANG_ENGLISH + SUBLANG_ENGLISH_US → 资源语言 ID 1033，
+// 与已发布 exe 的 .rsrc 一致（windres 对 LANG_ENGLISH 宏不友好，这里写数值）。
+LANGUAGE 0x09, 0x01
+
+// 图标：id=1 与 RT_GROUP_ICON 同 id，windres 会把 ICO 拆成 RT_ICON(1) + RT_GROUP_ICON(1)
+1 ICON "app.ico"
+
+1 VERSIONINFO
+  FILEVERSION     1,1,0,0
+  PRODUCTVERSION  1,1,0,0
+  FILEFLAGSMASK   0x0L
+  FILEFLAGS       0x0L
+  FILEOS          0x4L
+  FILETYPE        0x1L
+  FILESUBTYPE     0x0L
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    // 0804 = zh-CN, 04b0 = 1200 (Unicode)
+    BLOCK "080404b0"
+    BEGIN
+      VALUE "FileDescription",  "Flawless Screen Capture-AI_16606"
+      VALUE "ProductName",      "Flawless Screen Capture-AI_16606"
+      VALUE "OriginalFilename", "AI_16606.exe"
+      VALUE "FileVersion",      "1.1.0.0"
+      VALUE "ProductVersion",   "1.1.0.0"
+      VALUE "CompanyName",      "ZCQ_12088016606"
+      VALUE "LegalCopyright",   "Copyright (C) 2026 ZCQ_12088016606; GPL-3.0-or-later"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x804, 1200
+  END
+END
