@@ -24,6 +24,19 @@ $root = $PSScriptRoot
 function Say($msg) { Write-Host "[build] $msg" -ForegroundColor Cyan }
 function Die($msg) { Write-Host "[build][错误] $msg" -ForegroundColor Red; exit 1 }
 
+# 原生程序（rustup / makecab / expand / cargo）会把进度写到 stderr，
+# 在 $ErrorActionPreference='Stop' 下会被当成致命错误直接中断构建，
+# 所以统一走这个包装器：临时降级 EAP，返回真实退出码。
+function Invoke-Native {
+    param([scriptblock]$Command)
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & $Command
+        return $LASTEXITCODE
+    } finally { $ErrorActionPreference = $prev }
+}
+
 # ---------- 1. 工具链 ----------
 $mingwCandidates = @(
     "$env:USERPROFILE\.mingw64\bin",
@@ -40,7 +53,7 @@ $cargo = Join-Path $env:USERPROFILE ".cargo\bin\cargo.exe"
 if (-not (Test-Path $cargo)) { $cargo = "cargo" }
 $rustup = Join-Path $env:USERPROFILE ".cargo\bin\rustup.exe"
 if (Test-Path $rustup) {
-    & $rustup target add x86_64-pc-windows-gnu 2>&1 | Out-Null
+    Invoke-Native { & $rustup target add x86_64-pc-windows-gnu *> $null } | Out-Null
 }
 $env:MINGW_WINDRES = Join-Path $mingw "windres.exe"
 
@@ -93,8 +106,10 @@ if (-not $SkipCab -and -not (Test-Path $cabPath)) {
         $makecab = Join-Path $env:SystemRoot "System32\makecab.exe"
         Push-Location $resDir
         try {
-            & $makecab /D CompressionType=LZX /D CompressionMemory=21 /D MaxDiskSize=0 `
-                "ffmpeg.exe" "ffmpeg.cab"
+            Invoke-Native {
+                & $makecab /D CompressionType=LZX /D CompressionMemory=21 /D MaxDiskSize=0 `
+                    "ffmpeg.exe" "ffmpeg.cab"
+            } | Out-Null
             if (-not (Test-Path $cabPath)) { Die "makecab 未生成 ffmpeg.cab" }
         } finally { Pop-Location }
     }
@@ -112,7 +127,7 @@ if (-not $SkipCab -and -not (Test-Path $cabPath)) {
 if (Test-Path $cabPath) {
     # 记录 cab 解压后的 ffmpeg.exe 字节数，供 src/ffmpeg.rs 校验释放结果
     $tmp = Join-Path $env:TEMP ("prostream-len-" + [guid]::NewGuid().ToString("N") + ".exe")
-    & "$env:SystemRoot\System32\expand.exe" "$cabPath" "$tmp" | Out-Null
+    Invoke-Native { & "$env:SystemRoot\System32\expand.exe" "$cabPath" "$tmp" *> $null } | Out-Null
     if (Test-Path $tmp) {
         (Get-Item $tmp).Length | Out-File -FilePath $lenPath -Encoding ascii -NoNewline
         Remove-Item $tmp -Force
@@ -131,8 +146,8 @@ if ($Clean) {
 Push-Location $root
 try {
     Say "cargo build --release --target $target"
-    & $cargo build --release --target $target
-    if ($LASTEXITCODE -ne 0) { Die "cargo build 失败，退出码 $LASTEXITCODE" }
+    $code = Invoke-Native { & $cargo build --release --target $target }
+    if ($code -ne 0) { Die "cargo build 失败，退出码 $code" }
 
     $built = Join-Path $root "target\$target\release\AI_16606.exe"
     if (-not (Test-Path $built)) { Die "构建产物不存在：$built" }
