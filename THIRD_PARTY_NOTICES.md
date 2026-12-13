@@ -81,8 +81,7 @@ vo-amrwbenc `v0.1.3-7`、gsm `1.0.24-1`、zimg `3.0.6`。
 
 ## 二、Rust 依赖（crate）
 
-以下为本程序 `源码/src` 中直接引用的 crate。完整依赖树（含间接依赖）以
-`Cargo.toml` / `Cargo.lock` 为准。
+以下为本程序 `源码/src` 中直接引用的 crate。
 
 | crate | 用途 | 许可 |
 |---|---|---|
